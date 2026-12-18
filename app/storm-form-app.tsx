@@ -118,7 +118,7 @@ async function convertImageToJpeg(file: File, maxDimension = 3000): Promise<Proc
 const STEP_COPY: Record<number, { title: string; subtitle: string }> = {
   1: {
     title: "בואו נכין את השיר להפצה.",
-    subtitle: "כמה שאלות קצרות כדי שנוכל להעלות את השיר שלכם בצורה מושלמת לכל הפלטפורמות.",
+    subtitle: "כמה שאלות קצרות כדי שנוכל להעלות את השיר שלכם בצורה מושלמת לחנויות (Spotify, Apple Music, TikTok וכו׳).",
   },
   2: {
     title: "איפה כבר אפשר למצוא אתכם?",
@@ -126,7 +126,7 @@ const STEP_COPY: Record<number, { title: string; subtitle: string }> = {
   },
   3: {
     title: "מי יצר את השיר?",
-    subtitle: "שמות מלאים של הכותבים והמלחינים + מילות השיר לקרדיטים בחנויות.",
+    subtitle: "שמות מלאים של הכותבים והמלחינים + מילות השיר לקרדיטים בחנויות (Spotify, Apple Music וכו׳).",
   },
   4: {
     title: "תמונות ותאריך יציאה.",
@@ -526,7 +526,7 @@ export default function StormFormApp() {
 
                 <div>
                   <label htmlFor="sf-artist" className={labelClass}>
-                    איך שם האמן שלך יופיע בחנויות?
+                    איך שם האמן שלך יופיע בחנויות (Spotify, Apple Music וכו׳)?
                   </label>
                   <input
                     id="sf-artist"
@@ -614,7 +614,7 @@ export default function StormFormApp() {
                           </div>
                         </div>
                         <input
-                          placeholder="שם הזמר/ת הנוסף (כפי שיופיע בחנויות)"
+                          placeholder="שם הזמר/ת הנוסף (כפי שיופיע ב-Spotify, Apple Music וכו׳)"
                           value={extra.name}
                           onChange={e => updateAdditionalArtist(extra.id, { name: e.target.value })}
                           className={inputClass}
@@ -830,7 +830,7 @@ export default function StormFormApp() {
 
                 {/* Artist Photo */}
                 <div>
-                  <label className={labelClass}>תמונה עדכנית שלך (לפרופיל בחנויות) *</label>
+                  <label className={labelClass}>תמונה עדכנית שלך (לפרופיל ב-Spotify, Apple Music וכו׳) *</label>
                   <input
                     ref={photoInputRef}
                     type="file"
