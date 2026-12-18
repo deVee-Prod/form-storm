@@ -252,7 +252,7 @@ export function ArtworkCropDialog({
           <div className="flex items-center gap-2">
             <Crop className="w-4 h-4 text-[#FF8800]" />
             <h1 id={titleId} className="text-sm font-black tracking-wide">
-              חיתוך עטיפה ל-3000×3000 JPEG
+              כיוון תמונת העטיפה
             </h1>
           </div>
           <form method="dialog">
@@ -267,12 +267,8 @@ export function ArtworkCropDialog({
           </form>
         </div>
 
-        <p className="text-xs text-white/50 leading-relaxed">
-          גרור את התמונה והגדל/הקטן כדי למסגר בדיוק לריבוע. הקובץ ייוצא אוטומטית בפורמט{" "}
-          <span className="text-white/80 font-bold" dir="ltr">
-            3000×3000 JPEG
-          </span>{" "}
-          המתאים להפי&quot;ל ולכל חנויות הסטרימינג.
+        <p className="text-xs text-white/55 leading-relaxed">
+          גררו והזיזו את התמונה (או הגדילו למטה) כדי שתיראה מעולה בריבוע — אנחנו כבר נדאג לאיכות המלאה להפצה.
         </p>
 
         {/* Square Interactive Crop Viewport */}
@@ -370,7 +366,7 @@ export function ArtworkCropDialog({
             className="flex-1 py-3.5 rounded-xl bg-[#FF8800] hover:bg-[#ff941a] disabled:opacity-40 text-white font-black text-xs tracking-wide flex items-center justify-center gap-2 transition-all cursor-pointer"
           >
             <Check className="w-4 h-4" />
-            {isExporting ? "מייצר 3000×3000 JPEG..." : "אשר עטיפה (3000×3000)"}
+            {isExporting ? "שומר עטיפה..." : "אישור עטיפה"}
           </button>
           <form method="dialog">
             <button
