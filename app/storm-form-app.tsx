@@ -1,11 +1,12 @@
 "use client"
 
 import { useRef, useState } from "react"
-import { Crop, Download, MessageCircle, Plus, Trash2 } from "lucide-react"
+import { ArrowRight, Check, Crop, Download, MessageCircle, Plus, Trash2 } from "lucide-react"
 import JSZip from "jszip"
 import { ArtworkCropDialog, type CroppedArtworkResult } from "./components/ArtworkCropDialog"
 
 const DEVEE_WHATSAPP_NUMBER = "972542021618"
+const TOTAL_STEPS = 4
 
 interface AdditionalArtist {
   id: string
@@ -114,9 +115,31 @@ async function convertImageToJpeg(file: File, maxDimension = 3000): Promise<Proc
   }
 }
 
+const STEP_COPY: Record<number, { title: string; subtitle: string }> = {
+  1: {
+    title: "בואו נכין את השיר להפצה.",
+    subtitle: "כמה שאלות קצרות כדי שנוכל להעלות את השיר שלכם בצורה מושלמת לכל הפלטפורמות.",
+  },
+  2: {
+    title: "איפה כבר אפשר למצוא אתכם?",
+    subtitle: "הדביקו קישורים לעמודים הקיימים שלכם — אם עדיין אין, פשוט דלגו והמשיכו.",
+  },
+  3: {
+    title: "מי יצר את השיר?",
+    subtitle: "שמות מלאים של הכותבים והמלחינים + מילות השיר לקרדיטים בחנויות.",
+  },
+  4: {
+    title: "תמונות ותאריך יציאה.",
+    subtitle: "מעלים עטיפה (מכוונים אותה לריבוע), תמונה עדכנית ושולחים לדייויד בקליק.",
+  },
+}
+
 export default function StormFormApp() {
   const artworkInputRef = useRef<HTMLInputElement>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
+
+  const [step, setStep] = useState(1)
+  const [hasExtraArtists, setHasExtraArtists] = useState(false)
 
   const [formData, setFormData] = useState({
     songName: "",
@@ -170,18 +193,27 @@ export default function StormFormApp() {
     })
   }
 
-  const handleAddAdditionalArtist = () => {
-    setAdditionalArtists(prev => [
-      ...prev,
-      {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        name: "",
-        role: "primary",
-        instagram: "",
-        spotifyPage: "",
-        appleMusicPage: "",
-      },
-    ])
+  const createEmptyExtraArtist = (): AdditionalArtist => ({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    name: "",
+    role: "primary",
+    instagram: "",
+    spotifyPage: "",
+    appleMusicPage: "",
+  })
+
+  const toggleHasExtraArtists = () => {
+    setHasExtraArtists(prev => {
+      const next = !prev
+      if (next && additionalArtists.length === 0) {
+        setAdditionalArtists([createEmptyExtraArtist()])
+      }
+      return next
+    })
+  }
+
+  const addAnotherArtist = () => {
+    setAdditionalArtists(prev => [...prev, createEmptyExtraArtist()])
   }
 
   const updateAdditionalArtist = (id: string, patch: Partial<AdditionalArtist>) => {
@@ -189,7 +221,11 @@ export default function StormFormApp() {
   }
 
   const removeAdditionalArtist = (id: string) => {
-    setAdditionalArtists(prev => prev.filter(a => a.id !== id))
+    setAdditionalArtists(prev => {
+      const next = prev.filter(a => a.id !== id)
+      if (next.length === 0) setHasExtraArtists(false)
+      return next
+    })
   }
 
   const handleArtworkSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -222,6 +258,17 @@ export default function StormFormApp() {
     setTimeout(() => URL.revokeObjectURL(url), 1500)
   }
 
+  const goNext = () => {
+    if (step === 1 && !formData.songName.trim()) return
+    setStep(prev => Math.min(TOTAL_STEPS, prev + 1))
+    window.scrollTo({ top: 0, behavior: "smooth" })
+  }
+
+  const goBack = () => {
+    setStep(prev => Math.max(1, prev - 1))
+    window.scrollTo({ top: 0, behavior: "smooth" })
+  }
+
   const handlePackAndShare = async () => {
     if (!formData.songName.trim() || !croppedArtwork || !artistPhoto) return
     setStatus("processing")
@@ -237,7 +284,10 @@ export default function StormFormApp() {
         ? `deVee-Release-${artistSlug}-${songSlug}.zip`
         : `deVee-Release-${songSlug}.zip`
 
-      const validExtraArtists = additionalArtists.filter(a => a.name.trim().length > 0)
+      const validExtraArtists = hasExtraArtists
+        ? additionalArtists.filter(a => a.name.trim().length > 0)
+        : []
+
       const primaryNames = [
         mainArtist,
         ...validExtraArtists.filter(a => a.role === "primary").map(a => a.name.trim()),
@@ -399,440 +449,548 @@ export default function StormFormApp() {
     }
   }
 
-  const missingItems: string[] = []
-  if (!formData.songName.trim()) missingItems.push("שם השיר")
-  if (!croppedArtwork) missingItems.push("עטיפה")
-  if (!artistPhoto) missingItems.push("תמונת אמן")
+  const labelClass = "block text-[13.5px] font-bold text-white/90 mb-2"
+  const inputClass =
+    "w-full bg-[#161616] border border-white/15 rounded-md px-3.5 py-3 text-sm text-white placeholder:text-white/30 focus:border-[#ea580c] outline-none transition-colors text-right"
 
-  const canSubmit = missingItems.length === 0 && status !== "processing"
+  const missingFinal: string[] = []
+  if (!croppedArtwork) missingFinal.push("תמונת עטיפה")
+  if (!artistPhoto) missingFinal.push("תמונת אמן")
 
-  const fieldClass =
-    "w-full bg-transparent border-b border-white/15 py-3 text-sm text-white placeholder:text-white/25 focus:border-[#ea580c] outline-none transition-colors text-right"
+  const currentCopy = STEP_COPY[step]
 
   return (
     <main
-      className="min-h-[100dvh] text-white px-5 md:px-10 pt-28 pb-20 md:pt-32 md:pb-24"
+      className="min-h-[100dvh] flex flex-col items-center justify-center text-white px-4 pt-24 pb-16"
       dir="rtl"
     >
-      <div className="max-w-[1060px] w-full mx-auto relative z-10 grid grid-cols-1 lg:grid-cols-[310px_1fr] gap-10 lg:gap-16 items-start">
-        {/* Sticky Editorial Guide Column */}
-        <aside className="lg:sticky lg:top-28 space-y-6 text-right">
-          <div className="flex items-center gap-3.5">
+      <div className="w-full max-w-[540px] mx-auto relative z-10 space-y-6">
+        {/* Top Centered Header (WordPress-style calm focus, deVee dark luxury) */}
+        <div className="text-center space-y-2.5 px-2">
+          <div className="flex items-center justify-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/label_logo.png"
               alt="deVee Boutique Label"
-              className="w-11 h-11 rounded-full object-cover ring-1 ring-white/15 shrink-0"
+              className="w-12 h-12 rounded-full object-cover ring-1 ring-white/20"
             />
-            <div>
-              <p className="font-display text-[10px] font-bold uppercase tracking-[0.28em] text-white/45">
-                Storm Form
-              </p>
-              <p className="font-display text-[11px] font-bold tracking-wider text-white/85">
-                deVee Boutique Label
-              </p>
+          </div>
+
+          <h1 className="text-2xl md:text-[28px] font-bold text-white tracking-tight">
+            {currentCopy.title}
+          </h1>
+          <p className="text-sm text-white/60 leading-relaxed max-w-[440px] mx-auto">
+            {currentCopy.subtitle}
+          </p>
+        </div>
+
+        {/* Centered Single-Focus Card */}
+        <div className="bg-[#101010]/95 border border-white/12 rounded-xl shadow-2xl overflow-hidden">
+          {/* Top Progress Bar + Step Counter */}
+          <div className="px-6 md:px-8 pt-5 pb-3 flex items-center justify-between border-b border-white/[0.06]">
+            <span className="text-xs font-medium text-white/50">
+              שלב {step} מתוך {TOTAL_STEPS}
+            </span>
+            <div className="flex items-center gap-1.5" aria-hidden="true">
+              {[1, 2, 3, 4].map(n => (
+                <span
+                  key={n}
+                  className={`h-1 rounded-full transition-all duration-300 ${
+                    n <= step ? "w-6 bg-[#ea580c]" : "w-3 bg-white/15"
+                  }`}
+                />
+              ))}
             </div>
           </div>
 
-          <div className="space-y-3">
-            <h1 className="text-2xl md:text-[28px] font-bold tracking-tight text-white leading-snug">
-              הכנת השיר להפצה
-            </h1>
-            <p className="text-[13.5px] text-white/60 leading-7">
-              כאן מרכזים את כל הפרטים והתמונות שצריך כדי להעלות את השיר לספוטיפיי, אפל מיוזיק, טיקטוק ויוטיוב.
-            </p>
-            <p className="text-[13.5px] text-white/45 leading-7">
-              ממלאים רק מה שיש — אם עדיין אין לכם עמודי אמן, פשוט משאירים ריק. את תמונת העטיפה מכוונים כאן לריבוע, ובסוף לוחצים לשלוח אליי קובץ אחד מסודר בוואטסאפ.
-            </p>
-          </div>
+          {/* Step Body */}
+          <div className="p-6 md:p-8 space-y-6 text-right">
+            {step === 1 && (
+              <>
+                <div>
+                  <label htmlFor="sf-song" className={labelClass}>
+                    איך קוראים לשיר? *
+                  </label>
+                  <input
+                    id="sf-song"
+                    autoFocus
+                    placeholder="לדוג׳: באסה, זוהר ארגוב, Love's On Fire"
+                    value={formData.songName}
+                    onChange={e => setFormData({ ...formData, songName: e.target.value })}
+                    onKeyDown={e => {
+                      if (e.key === "Enter" && formData.songName.trim()) goNext()
+                    }}
+                    className={inputClass}
+                  />
+                </div>
 
-          <div className="w-8 h-px bg-[#ea580c]/80" />
+                <div>
+                  <label htmlFor="sf-artist" className={labelClass}>
+                    איך שם האמן שלך יופיע בחנויות?
+                  </label>
+                  <input
+                    id="sf-artist"
+                    placeholder="לדוג׳: קוקו, Yalí, ZOHAR"
+                    value={formData.artistName}
+                    onChange={e => setFormData({ ...formData, artistName: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
 
-          <ol className="space-y-2 text-xs text-white/40 leading-relaxed">
-            <li>1. ממלאים שם שיר, שם אמן וקרדיטים</li>
-            <li>2. מעלים עטיפה (מכוונים בריבוע) ותמונה עדכנית</li>
-            <li>3. לוחצים שליחה — הכל נארז אוטומטית לוואטסאפ</li>
-          </ol>
-        </aside>
+                <div>
+                  <label htmlFor="sf-genre" className={labelClass}>
+                    מה הסגנון של השיר?
+                  </label>
+                  <input
+                    id="sf-genre"
+                    placeholder="לדוג׳: פופ, היפ הופ, אלקטרוני, מזרחית"
+                    value={formData.genre}
+                    onChange={e => setFormData({ ...formData, genre: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
 
-        {/* Minimal Studio Form Canvas */}
-        <div className="bg-black/60 backdrop-blur-xl border border-white/10 rounded-2xl p-6 md:p-10 space-y-10 text-right">
-          {/* Song & Artist */}
-          <section className="space-y-5">
-            <h2 className="text-[11px] font-bold tracking-[0.14em] text-[#ea580c]">
-              פרטי השיר
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
-              <input
-                placeholder="שם השיר *"
-                value={formData.songName}
-                onChange={e => setFormData({ ...formData, songName: e.target.value })}
-                className={fieldClass}
-              />
-              <input
-                placeholder="שם האמן (כפי שיופיע בספוטיפיי)"
-                value={formData.artistName}
-                onChange={e => setFormData({ ...formData, artistName: e.target.value })}
-                className={fieldClass}
-              />
-              <input
-                placeholder="ז'אנר (פופ / היפ הופ / מזרחית)"
-                value={formData.genre}
-                onChange={e => setFormData({ ...formData, genre: e.target.value })}
-                className={fieldClass}
-              />
-              <input
-                placeholder="תזמון קטע לטיקטוק (לדוג׳ 0:35-1:08)"
-                value={formData.tiktokTiming}
-                onChange={e => setFormData({ ...formData, tiktokTiming: e.target.value })}
-                className={fieldClass}
-              />
-              <label className="flex flex-col border-b border-white/15 focus-within:border-[#ea580c] transition-colors py-1.5">
-                <span className="text-[11px] text-white/35">תאריך יציאה מבוקש</span>
-                <input
-                  type="date"
-                  value={formData.releaseDate}
-                  onChange={e => setFormData({ ...formData, releaseDate: e.target.value })}
-                  className="bg-transparent text-sm text-white outline-none pt-1 text-right"
-                />
-              </label>
-
-              {/* Quiet Explicit Checkbox */}
-              <label className="flex items-center justify-between border-b border-white/15 py-3 cursor-pointer select-none">
-                <span className="text-sm text-white/65">השיר מכיל מילים בוטות / קללות</span>
-                <input
-                  type="checkbox"
-                  checked={formData.explicit}
-                  onChange={e => setFormData({ ...formData, explicit: e.target.checked })}
-                  className="w-4 h-4 accent-[#ea580c] cursor-pointer"
-                />
-              </label>
-            </div>
-
-            {/* Optional Co-Artists */}
-            {additionalArtists.length > 0 && (
-              <div className="space-y-6 pt-3">
-                {additionalArtists.map((extra, idx) => (
-                  <div
-                    key={extra.id}
-                    className="border-r-2 border-[#ea580c]/50 pr-4 space-y-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs text-white/70 font-medium">
-                        זמר/ת נוסף בשיר ({idx + 1})
+                {/* Stacked Bordered Checkboxes (Reference Pattern) */}
+                <div>
+                  <p className={labelClass}>עוד משהו שחשוב שנדע על השיר?</p>
+                  <div className="border border-white/15 rounded-md divide-y divide-white/10 overflow-hidden bg-[#141414]">
+                    <label className="flex items-center gap-3.5 px-4 py-3.5 cursor-pointer hover:bg-white/[0.03] transition-colors select-none">
+                      <input
+                        type="checkbox"
+                        checked={formData.explicit}
+                        onChange={e => setFormData({ ...formData, explicit: e.target.checked })}
+                        className="w-4 h-4 accent-[#ea580c] shrink-0 cursor-pointer"
+                      />
+                      <span className="text-sm text-white/80">
+                        השיר מכיל מילים בוטות או קללות
                       </span>
-                      <div className="flex items-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateAdditionalArtist(extra.id, {
-                              role: extra.role === "primary" ? "featured" : "primary",
-                            })
-                          }
-                          className="text-[11px] text-white/55 hover:text-white underline underline-offset-4 cursor-pointer"
-                        >
-                          {extra.role === "primary" ? "מוגדר: אמן ראשי נוסף" : "מוגדר: מתארח/ת"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => removeAdditionalArtist(extra.id)}
-                          aria-label="הסר אמן נוסף"
-                          className="text-white/35 hover:text-white transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3">
+                    </label>
+
+                    <label className="flex items-center gap-3.5 px-4 py-3.5 cursor-pointer hover:bg-white/[0.03] transition-colors select-none">
                       <input
-                        placeholder="שם הזמר/ת הנוסף"
-                        value={extra.name}
-                        onChange={e => updateAdditionalArtist(extra.id, { name: e.target.value })}
-                        className={fieldClass}
+                        type="checkbox"
+                        checked={hasExtraArtists}
+                        onChange={toggleHasExtraArtists}
+                        className="w-4 h-4 accent-[#ea580c] shrink-0 cursor-pointer"
                       />
-                      <input
-                        placeholder="אינסטגרם (אם יש)"
-                        value={extra.instagram}
-                        onChange={e =>
-                          updateAdditionalArtist(extra.id, { instagram: e.target.value })
-                        }
-                        className={fieldClass}
-                      />
-                      <input
-                        placeholder="ספוטיפיי (אם יש)"
-                        value={extra.spotifyPage}
-                        onChange={e =>
-                          updateAdditionalArtist(extra.id, { spotifyPage: e.target.value })
-                        }
-                        className={fieldClass}
-                      />
-                      <input
-                        placeholder="אפל מיוזיק (אם יש)"
-                        value={extra.appleMusicPage}
-                        onChange={e =>
-                          updateAdditionalArtist(extra.id, { appleMusicPage: e.target.value })
-                        }
-                        className={fieldClass}
-                      />
-                    </div>
+                      <span className="text-sm text-white/80">
+                        יש עוד זמר/ת ששרים איתי בשיר
+                      </span>
+                    </label>
                   </div>
-                ))}
-              </div>
+                </div>
+
+                {hasExtraArtists && (
+                  <div className="space-y-4 pt-1">
+                    {additionalArtists.map((extra, idx) => (
+                      <div
+                        key={extra.id}
+                        className="border border-white/12 rounded-md p-4 bg-[#141414] space-y-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-white/80">
+                            זמר/ת נוסף #{idx + 1}
+                          </span>
+                          <div className="flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateAdditionalArtist(extra.id, {
+                                  role: extra.role === "primary" ? "featured" : "primary",
+                                })
+                              }
+                              className="text-xs text-[#ea580c] hover:underline cursor-pointer"
+                            >
+                              {extra.role === "primary" ? "אמן ראשי נוסף" : "מתארח/ת"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => removeAdditionalArtist(extra.id)}
+                              aria-label="הסר"
+                              className="text-white/40 hover:text-white cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                        <input
+                          placeholder="שם הזמר/ת הנוסף (כפי שיופיע בחנויות)"
+                          value={extra.name}
+                          onChange={e => updateAdditionalArtist(extra.id, { name: e.target.value })}
+                          className={inputClass}
+                        />
+                        <input
+                          placeholder="קישור לאינסטגרם או ספוטיפיי שלו/ה (אופציונלי)"
+                          value={extra.spotifyPage}
+                          onChange={e =>
+                            updateAdditionalArtist(extra.id, { spotifyPage: e.target.value })
+                          }
+                          className={inputClass}
+                        />
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={addAnotherArtist}
+                      className="inline-flex items-center gap-1.5 text-xs text-white/55 hover:text-white cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5 text-[#ea580c]" />
+                      הוסף עוד אמן
+                    </button>
+                  </div>
+                )}
+              </>
             )}
 
-            <button
-              type="button"
-              onClick={handleAddAdditionalArtist}
-              className="inline-flex items-center gap-1.5 text-xs text-white/45 hover:text-white transition-colors pt-1 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5 text-[#ea580c]" />
-              יש עוד זמר/ת בשיר?
-            </button>
-          </section>
+            {step === 2 && (
+              <>
+                <div>
+                  <label htmlFor="sf-ig" className={labelClass}>
+                    אינסטגרם
+                  </label>
+                  <input
+                    id="sf-ig"
+                    placeholder="https://instagram.com/..."
+                    value={formData.instagram}
+                    onChange={e => setFormData({ ...formData, instagram: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
 
-          {/* Artist Pages */}
-          <section className="space-y-5 border-t border-white/[0.07] pt-8">
-            <div className="flex items-baseline justify-between gap-2">
-              <h2 className="text-[11px] font-bold tracking-[0.14em] text-[#ea580c]">
-                קישורים לעמודים שלך
-              </h2>
-              <span className="text-[11px] text-white/30">אופציונלי — השאירו ריק אם אין</span>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
-              <input
-                placeholder="אינסטגרם"
-                value={formData.instagram}
-                onChange={e => setFormData({ ...formData, instagram: e.target.value })}
-                className={fieldClass}
-              />
-              <input
-                placeholder="ספוטיפיי"
-                value={formData.spotifyPage}
-                onChange={e => setFormData({ ...formData, spotifyPage: e.target.value })}
-                className={fieldClass}
-              />
-              <input
-                placeholder="אפל מיוזיק"
-                value={formData.appleMusicPage}
-                onChange={e => setFormData({ ...formData, appleMusicPage: e.target.value })}
-                className={fieldClass}
-              />
-              <input
-                placeholder="טיקטוק"
-                value={formData.tiktokPage}
-                onChange={e => setFormData({ ...formData, tiktokPage: e.target.value })}
-                className={fieldClass}
-              />
-              <input
-                placeholder="יוטיוב"
-                value={formData.youtubePage}
-                onChange={e => setFormData({ ...formData, youtubePage: e.target.value })}
-                className={`${fieldClass} md:col-span-2`}
-              />
-            </div>
-          </section>
+                <div>
+                  <label htmlFor="sf-sp" className={labelClass}>
+                    עמוד אמן בספוטיפיי
+                  </label>
+                  <input
+                    id="sf-sp"
+                    placeholder="הדביקו קישור אם קיים"
+                    value={formData.spotifyPage}
+                    onChange={e => setFormData({ ...formData, spotifyPage: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
 
-          {/* Credits & Lyrics */}
-          <section className="space-y-5 border-t border-white/[0.07] pt-8">
-            <h2 className="text-[11px] font-bold tracking-[0.14em] text-[#ea580c]">
-              קרדיטים ומילים
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-x-8 gap-y-4">
-              <input
-                placeholder="כותבי המילים (שמות מלאים)"
-                value={formData.writer}
-                onChange={e => setFormData({ ...formData, writer: e.target.value })}
-                className={fieldClass}
-              />
-              <input
-                placeholder="מלחינים (שמות מלאים)"
-                value={formData.composer}
-                onChange={e => setFormData({ ...formData, composer: e.target.value })}
-                className={fieldClass}
-              />
-              <input
-                placeholder="עיבוד והפקה"
-                value={formData.arranger}
-                onChange={e => setFormData({ ...formData, arranger: e.target.value })}
-                className={fieldClass}
-              />
-            </div>
-            <textarea
-              placeholder="הדביקו כאן את מילות השיר..."
-              value={formData.lyrics}
-              onChange={e => setFormData({ ...formData, lyrics: e.target.value })}
-              rows={5}
-              className="w-full bg-white/[0.025] border border-white/10 rounded-xl p-4 text-sm text-white outline-none focus:border-[#ea580c] transition-colors resize-y placeholder:text-white/25 text-right leading-relaxed"
-            />
-          </section>
+                <div>
+                  <label htmlFor="sf-am" className={labelClass}>
+                    עמוד אמן באפל מיוזיק
+                  </label>
+                  <input
+                    id="sf-am"
+                    placeholder="הדביקו קישור אם קיים"
+                    value={formData.appleMusicPage}
+                    onChange={e => setFormData({ ...formData, appleMusicPage: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
 
-          {/* Artwork & Artist Photo */}
-          <section className="space-y-5 border-t border-white/[0.07] pt-8">
-            <h2 className="text-[11px] font-bold tracking-[0.14em] text-[#ea580c]">
-              עטיפה ותמונת אמן
-            </h2>
+                <div>
+                  <label htmlFor="sf-tt" className={labelClass}>
+                    טיקטוק
+                  </label>
+                  <input
+                    id="sf-tt"
+                    placeholder="הדביקו קישור אם קיים"
+                    value={formData.tiktokPage}
+                    onChange={e => setFormData({ ...formData, tiktokPage: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Cover Artwork Tile */}
-              <div className="border border-white/12 rounded-xl p-4 bg-white/[0.02] flex flex-col justify-between gap-4">
-                <input
-                  ref={artworkInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleArtworkSelect}
-                  className="hidden"
-                />
-                {croppedArtwork ? (
-                  <>
-                    <div className="flex items-center gap-3.5">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={croppedArtwork.previewUrl}
-                        alt="עטיפת הסינגל"
-                        className="w-16 h-16 rounded-lg object-cover ring-1 ring-white/15 shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-white">תמונת עטיפה</p>
-                        <p className="text-xs text-white/45">מכוונת ומוכנה להפצה</p>
+                <div>
+                  <label htmlFor="sf-yt" className={labelClass}>
+                    יוטיוב
+                  </label>
+                  <input
+                    id="sf-yt"
+                    placeholder="הדביקו קישור אם קיים"
+                    value={formData.youtubePage}
+                    onChange={e => setFormData({ ...formData, youtubePage: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
+              </>
+            )}
+
+            {step === 3 && (
+              <>
+                <div>
+                  <label htmlFor="sf-writer" className={labelClass}>
+                    מי כתב את המילים?
+                  </label>
+                  <input
+                    id="sf-writer"
+                    placeholder="שמות מלאים (לדוג׳: ישראל ישראלי, דוד בן דוד)"
+                    value={formData.writer}
+                    onChange={e => setFormData({ ...formData, writer: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="sf-composer" className={labelClass}>
+                    מי הלחין את השיר?
+                  </label>
+                  <input
+                    id="sf-composer"
+                    placeholder="שמות מלאים"
+                    value={formData.composer}
+                    onChange={e => setFormData({ ...formData, composer: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="sf-arranger" className={labelClass}>
+                    עיבוד והפקה מוזיקלית
+                  </label>
+                  <input
+                    id="sf-arranger"
+                    value={formData.arranger}
+                    onChange={e => setFormData({ ...formData, arranger: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="sf-lyrics" className={labelClass}>
+                    מילות השיר
+                  </label>
+                  <textarea
+                    id="sf-lyrics"
+                    rows={5}
+                    placeholder="הדביקו כאן את מילות השיר..."
+                    value={formData.lyrics}
+                    onChange={e => setFormData({ ...formData, lyrics: e.target.value })}
+                    className={`${inputClass} resize-y leading-relaxed`}
+                  />
+                </div>
+              </>
+            )}
+
+            {step === 4 && (
+              <>
+                {/* Cover Artwork */}
+                <div>
+                  <label className={labelClass}>תמונת עטיפה לשיר *</label>
+                  <input
+                    ref={artworkInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleArtworkSelect}
+                    className="hidden"
+                  />
+                  <div className="border border-white/15 rounded-md bg-[#161616] p-4">
+                    {croppedArtwork ? (
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={croppedArtwork.previewUrl}
+                            alt="עטיפת השיר"
+                            className="w-14 h-14 rounded object-cover ring-1 ring-white/15 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-white">העטיפה מוכנה</p>
+                            <p className="text-xs text-white/45 inline-flex items-center gap-1">
+                              <Check className="w-3.5 h-3.5 text-[#ea580c]" /> מכוונת לריבוע באיכות מלאה
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {rawArtworkFile && (
+                            <button
+                              type="button"
+                              onClick={() => openCropSession(rawArtworkFile)}
+                              className="px-2.5 py-1.5 rounded bg-white/10 hover:bg-white/15 text-xs text-white inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Crop className="w-3.5 h-3.5" /> כוון
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => artworkInputRef.current?.click()}
+                            className="px-2.5 py-1.5 rounded bg-white/5 hover:bg-white/15 text-xs text-white/65 hover:text-white cursor-pointer"
+                          >
+                            החלף
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                    <div className="flex items-center gap-4 text-xs pt-1 border-t border-white/[0.06]">
-                      {rawArtworkFile && (
-                        <button
-                          type="button"
-                          onClick={() => openCropSession(rawArtworkFile)}
-                          className="text-white/70 hover:text-white inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <Crop className="w-3.5 h-3.5" /> כוון שוב
-                        </button>
-                      )}
+                    ) : (
                       <button
                         type="button"
                         onClick={() => artworkInputRef.current?.click()}
-                        className="text-white/45 hover:text-white cursor-pointer"
+                        className="w-full py-3 text-center space-y-1 cursor-pointer hover:text-white transition-colors"
                       >
-                        החלף תמונה
+                        <p className="text-sm font-medium text-white/85">בחרו תמונת עטיפה מהמכשיר</p>
+                        <p className="text-xs text-white/40">ייפתח חלון קטן לכוון אותה לריבוע</p>
                       </button>
-                    </div>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => artworkInputRef.current?.click()}
-                    className="w-full py-5 text-center space-y-1.5 hover:text-white transition-colors cursor-pointer"
-                  >
-                    <p className="text-sm font-medium text-white/85">העלאת תמונת עטיפה *</p>
-                    <p className="text-xs text-white/35">ייפתח חלון קטן לכוון אותה לריבוע</p>
-                  </button>
-                )}
-              </div>
+                    )}
+                  </div>
+                </div>
 
-              {/* Artist Photo Tile */}
-              <div className="border border-white/12 rounded-xl p-4 bg-white/[0.02] flex flex-col justify-between gap-4">
-                <input
-                  ref={photoInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleArtistPhotoSelect}
-                  className="hidden"
-                />
-                {artistPhoto ? (
-                  <>
-                    <div className="flex items-center gap-3.5">
-                      {artistPhoto.previewUrl ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
-                          src={artistPhoto.previewUrl}
-                          alt="תמונת אמן"
-                          className="w-16 h-16 rounded-lg object-cover ring-1 ring-white/15 shrink-0"
-                        />
-                      ) : (
-                        <div className="w-16 h-16 rounded-lg bg-white/10 shrink-0" />
-                      )}
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-white">תמונת אמן עדכנית</p>
-                        <p className="text-xs text-white/45">מוכנה להפצה</p>
+                {/* Artist Photo */}
+                <div>
+                  <label className={labelClass}>תמונה עדכנית שלך (לפרופיל בחנויות) *</label>
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleArtistPhotoSelect}
+                    className="hidden"
+                  />
+                  <div className="border border-white/15 rounded-md bg-[#161616] p-4">
+                    {artistPhoto ? (
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          {artistPhoto.previewUrl ? (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img
+                              src={artistPhoto.previewUrl}
+                              alt="תמונת אמן"
+                              className="w-14 h-14 rounded object-cover ring-1 ring-white/15 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-14 h-14 rounded bg-white/10 shrink-0" />
+                          )}
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-white">תמונת האמן מוכנה</p>
+                            <p className="text-xs text-white/45 inline-flex items-center gap-1">
+                              <Check className="w-3.5 h-3.5 text-[#ea580c]" /> נטענה בהצלחה
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => photoInputRef.current?.click()}
+                          className="px-2.5 py-1.5 rounded bg-white/5 hover:bg-white/15 text-xs text-white/65 hover:text-white shrink-0 cursor-pointer"
+                        >
+                          החלף
+                        </button>
                       </div>
-                    </div>
-                    <div className="flex items-center gap-4 text-xs pt-1 border-t border-white/[0.06]">
+                    ) : (
                       <button
                         type="button"
+                        disabled={isProcessingPhoto}
                         onClick={() => photoInputRef.current?.click()}
-                        className="text-white/45 hover:text-white cursor-pointer"
+                        className="w-full py-3 text-center space-y-1 cursor-pointer hover:text-white transition-colors"
                       >
-                        החלף תמונה
+                        <p className="text-sm font-medium text-white/85">
+                          {isProcessingPhoto ? "מעבד תמונה..." : "בחרו תמונת אמן עדכנית"}
+                        </p>
+                        <p className="text-xs text-white/40">תמונה איכותית שלך לעמוד האמן</p>
                       </button>
-                    </div>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={isProcessingPhoto}
-                    onClick={() => photoInputRef.current?.click()}
-                    className="w-full py-5 text-center space-y-1.5 hover:text-white transition-colors cursor-pointer"
-                  >
-                    <p className="text-sm font-medium text-white/85">
-                      {isProcessingPhoto ? "מעבד תמונה..." : "העלאת תמונת אמן עדכנית *"}
-                    </p>
-                    <p className="text-xs text-white/35">תמונה שלך לפרופיל בחנויות</p>
-                  </button>
-                )}
-              </div>
-            </div>
-          </section>
+                    )}
+                  </div>
+                </div>
 
-          {/* Submit */}
-          <div className="space-y-3 pt-2">
-            <button
-              type="button"
-              onClick={handlePackAndShare}
-              disabled={!canSubmit}
-              className="w-full py-4 rounded-xl font-bold text-sm tracking-wide transition-colors bg-[#ea580c] hover:bg-[#f97316] text-white cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed"
-            >
-              {status === "processing" ? "אורז את החבילה..." : "ארוז ושלח לדייויד בוואטסאפ"}
-            </button>
-
-            {missingItems.length > 0 && (
-              <p className="text-center text-xs text-white/35">
-                נדרש להשלים: {missingItems.join(" · ")}
-              </p>
+                {/* Release Date & TikTok */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="sf-date" className={labelClass}>
+                      מתי תרצו שהשיר ייצא?
+                    </label>
+                    <input
+                      id="sf-date"
+                      type="date"
+                      value={formData.releaseDate}
+                      onChange={e => setFormData({ ...formData, releaseDate: e.target.value })}
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="sf-tt-time" className={labelClass}>
+                      קטע לסאונד בטיקטוק
+                    </label>
+                    <input
+                      id="sf-tt-time"
+                      placeholder="לדוג׳: 0:35 - 1:08"
+                      value={formData.tiktokTiming}
+                      onChange={e => setFormData({ ...formData, tiktokTiming: e.target.value })}
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+              </>
             )}
 
-            {lastZip && (status === "downloaded" || status === "shared") && (
-              <div className="border-t border-white/10 pt-5 space-y-3">
-                <p className="text-xs text-white/65 leading-relaxed">
-                  {status === "downloaded" ? (
-                    <>
-                      הקובץ <span className="text-white font-medium" dir="ltr">{lastZip.filename}</span> ירד למחשב.
-                      פתחו את הוואטסאפ של דייויד למטה וצרפו את הקובץ.
-                    </>
-                  ) : (
-                    <>
-                      הקובץ <span className="text-white font-medium" dir="ltr">{lastZip.filename}</span> נארז ונפתח לשיתוף.
-                    </>
-                  )}
+            {/* Primary Action Button (Bold Single CTA like Reference) */}
+            <div className="pt-2 space-y-3">
+              {step < TOTAL_STEPS ? (
+                <button
+                  type="button"
+                  onClick={goNext}
+                  disabled={step === 1 && !formData.songName.trim()}
+                  className="w-full py-3.5 rounded-md bg-[#ea580c] hover:bg-[#f97316] disabled:opacity-30 text-white font-bold text-sm transition-colors cursor-pointer disabled:cursor-not-allowed"
+                >
+                  המשך
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handlePackAndShare}
+                  disabled={!croppedArtwork || !artistPhoto || status === "processing"}
+                  className="w-full py-3.5 rounded-md bg-[#ea580c] hover:bg-[#f97316] disabled:opacity-30 text-white font-bold text-sm transition-colors cursor-pointer disabled:cursor-not-allowed"
+                >
+                  {status === "processing" ? "אורז את החבילה..." : "ארוז ושלח לדייויד בוואטסאפ"}
+                </button>
+              )}
+
+              {step === 4 && missingFinal.length > 0 && (
+                <p className="text-center text-xs text-white/40">
+                  כדי לשלוח חסר רק: {missingFinal.join(" ו-")}
                 </p>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <a
-                    href={lastZip.whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-1 min-w-[180px] py-3 px-4 rounded-xl bg-white text-black hover:bg-white/90 text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors"
-                  >
-                    <MessageCircle className="w-4 h-4" />
-                    פתח וואטסאפ לדייויד
-                  </a>
+              )}
+
+              {/* Post-Pack WhatsApp Handoff */}
+              {step === 4 && lastZip && (status === "downloaded" || status === "shared") && (
+                <div className="border-t border-white/10 pt-4 space-y-3">
+                  <p className="text-xs text-white/70 leading-relaxed">
+                    {status === "downloaded" ? (
+                      <>
+                        הקובץ <span className="text-white font-medium" dir="ltr">{lastZip.filename}</span> ירד אליכם.
+                        לחצו למטה לפתיחת הוואטסאפ של דייויד וצרפו אותו:
+                      </>
+                    ) : (
+                      <>
+                        הקובץ <span className="text-white font-medium" dir="ltr">{lastZip.filename}</span> נארז ונשלח לשיתוף.
+                      </>
+                    )}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a
+                      href={lastZip.whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 min-w-[180px] py-3 px-4 rounded-md bg-white text-black hover:bg-white/90 text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      פתח וואטסאפ לדייויד
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => downloadBlob(lastZip.blob, lastZip.filename)}
+                      className="py-3 px-4 rounded-md border border-white/15 hover:border-white/30 text-white/80 hover:text-white text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      הורד שוב
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {step > 1 && (
+                <div className="text-center pt-1">
                   <button
                     type="button"
-                    onClick={() => downloadBlob(lastZip.blob, lastZip.filename)}
-                    className="py-3 px-4 rounded-xl border border-white/15 hover:border-white/30 text-white/80 hover:text-white text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    onClick={goBack}
+                    className="inline-flex items-center gap-1.5 text-xs text-white/45 hover:text-white transition-colors cursor-pointer"
                   >
-                    <Download className="w-3.5 h-3.5" />
-                    הורד שוב
+                    <ArrowRight className="w-3.5 h-3.5" />
+                    חזרה לשלב הקודם
                   </button>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
       </div>
