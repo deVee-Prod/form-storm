@@ -247,11 +247,11 @@ export function ArtworkCropDialog({
       dir="rtl"
       {...({ closedby: "closerequest" } as Record<string, string>)}
     >
-      <div className="bg-[#121212] border border-white/10 rounded-[2rem] p-5 md:p-6 shadow-2xl text-white w-full space-y-5">
+      <div className="bg-[#0e0e0e] border border-white/10 rounded-3xl p-6 shadow-2xl text-white w-full space-y-5">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Crop className="w-4 h-4 text-[#FF8800]" />
-            <h1 id={titleId} className="text-sm font-black tracking-wide">
+          <div className="flex items-center gap-2.5">
+            <Crop className="w-4 h-4 text-[#ea580c]" />
+            <h1 id={titleId} className="text-sm font-bold tracking-wide">
               כיוון תמונת העטיפה
             </h1>
           </div>
@@ -280,7 +280,7 @@ export function ArtworkCropDialog({
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
             onWheel={handleWheel}
-            className={`relative w-full max-w-[320px] aspect-square rounded-2xl overflow-hidden bg-black border-2 border-[#FF8800]/70 select-none touch-none ${
+            className={`relative w-full max-w-[320px] aspect-square rounded-2xl overflow-hidden bg-black border border-white/20 select-none touch-none ${
               isDragging ? "cursor-grabbing" : "cursor-grab"
             }`}
           >
@@ -363,7 +363,7 @@ export function ArtworkCropDialog({
             autoFocus
             disabled={!naturalSize || isExporting}
             onClick={handleConfirmCrop}
-            className="flex-1 py-3.5 rounded-xl bg-[#FF8800] hover:bg-[#ff941a] disabled:opacity-40 text-white font-black text-xs tracking-wide flex items-center justify-center gap-2 transition-all cursor-pointer"
+            className="flex-1 py-3.5 rounded-xl bg-[#ea580c] hover:bg-[#f97316] disabled:opacity-40 text-white font-bold text-xs tracking-wide flex items-center justify-center gap-2 transition-all cursor-pointer"
           >
             <Check className="w-4 h-4" />
             {isExporting ? "שומר עטיפה..." : "אישור עטיפה"}
