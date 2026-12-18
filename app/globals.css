@@ -78,3 +78,21 @@ body {
 .header-menu-btn:hover {
   color: rgba(255, 255, 255, 1) !important;
 }
+
+/* ── Native Modal Dialog (Artwork Cropper) ── */
+dialog.crop-dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  padding: 0;
+  background: transparent;
+  border: none;
+  max-width: min(94vw, 480px);
+  max-height: 92dvh;
+  overflow: visible;
+}
+dialog.crop-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(0, 0, 0, 0.84);
+  backdrop-filter: blur(8px);
+}
