@@ -7,6 +7,16 @@ import { ToolHeader } from './components/ToolHeader';
 export const metadata: Metadata = {
   title: "Storm Form",
   description: "Easily generate info files to send new songs to record labels.",
+  robots: {
+    index: false,
+    follow: false,
+    nocache: true,
+    googleBot: {
+      index: false,
+      follow: false,
+      noimageindex: true,
+    },
+  },
   icons: [
     { rel: 'icon', url: '/favicon.ico' },
     { rel: 'icon', url: '/favicon-48.png', sizes: '48x48', type: 'image/png' },
