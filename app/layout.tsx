@@ -6,7 +6,7 @@ import { ToolHeader } from './components/ToolHeader';
 
 export const metadata: Metadata = {
   title: "Storm Form",
-  description: "Easily generate info files to send new songs to record labels.",
+  description: "Private internal form.",
   robots: {
     index: false,
     follow: false,
@@ -28,12 +28,12 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Storm Form",
-    description: "Easily generate info files to send new songs to record labels.",
+    description: "Private internal form.",
     images: ["https://www.devee-music.com/social-preview.jpg"]
   },
   openGraph: {
     title: "Storm Form",
-    description: "Easily generate info files to send new songs to record labels.",
+    description: "Private internal form.",
     images: ["https://www.devee-music.com/social-preview.jpg"],
     type: "website"
   }
